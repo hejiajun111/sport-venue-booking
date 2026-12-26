@@ -1,0 +1,14 @@
+digraph {
+graph [bgcolor="white" rankdir=TB nodesep=.6 ranksep=.45 pad=.1]
+node [shape=box style="filled,rounded" color="#477473" fillcolor="#e6f2ef" fontname="Noto Sans CJK SC" fontsize=14 margin=".16,.11"]
+edge [color="#54716f" fontname="Noto Sans CJK SC" fontsize=11 fontcolor="#214d4b"]
+v[label="场馆 venue\n编号、名称、地址"]
+c[label="场地 court\n编号、单价、状态"]
+k[label="类别 category\n编号、类别名"]
+a[label="账户 account\n编号、角色、余额"]
+b[label="预约 booking\n单号、开场时间、成交价" fillcolor="#c1e1d7"]
+l[label="资金流水 ledger\n流水号、类型、发生额"]
+v->c[label=" 1 : N  设置"]; k->c[label=" 1 : N  分类"]; v->a[label=" 1 : N  管辖员工"];
+a->b[label=" 1 : N  会员下单"];a->b[label=" 1 : N  员工结单" style=dashed];c->b[label=" 1 : N  分时出租"];
+a->l[label=" 1 : N  记账"]; b->l[label=" 0..1 : 1..2  扣款与退款"];
+}

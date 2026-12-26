@@ -1,0 +1,10 @@
+digraph {
+graph [nodesep=.4 ranksep=.34 pad=.1]
+node [shape=box style="rounded,filled" color="#477473" fillcolor="#e6f2ef" fontname="Noto Sans CJK SC" fontsize=13 margin=".16,.09"]
+edge [color="#54716f" fontname="Noto Sans CJK SC" fontsize=11]
+web[label="应用 A / B  ·  各自连接当前主库，三库通过 MGR 互联"]
+a[label="DB1  初始主库\n10.20.0.11" fillcolor="#c1e1d7"]; b[label="DB2  从库\n10.20.0.12"]; c[label="DB3  从库\n10.20.0.13"]; d[label="异机备份  10.20.0.20\n全量快照与连续日志"]
+{rank=same;b;a;c}
+web->a[label=" 3306"]; web->b[style=dashed label=" 切换"];web->c[style=dashed label=" 切换"];
+b->a[dir=both label=" MGR"]; b->c[dir=both label=" MGR"]; a->d[label=" 归档"];
+}

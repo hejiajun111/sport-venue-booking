@@ -1,0 +1,50 @@
+name: sport
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    mem_limit: 480m
+    command: ["--innodb-buffer-pool-size=96M","--max-connections=30","--performance-schema=OFF","--binlog-expire-logs-seconds=259200","--default-time-zone=+08:00","--character-set-server=utf8mb4"]
+    environment:
+      MYSQL_DATABASE: sport
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?}
+      MYSQL_ROOT_HOST: localhost
+      TZ: Asia/Shanghai
+    volumes:
+      - sportdata:/var/lib/mysql
+      - ./deploy/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_ROOT_PASSWORD mysql -uroot -hlocalhost -e 'select id from sport.platform_settings where id=1' >/dev/null"]
+      interval: 10s
+      retries: 12
+      timeout: 5s
+      start_period: 45s
+    logging: &log
+      options: {max-size: "5m", max-file: "3"}
+  web:
+    build: .
+    restart: unless-stopped
+    mem_limit: 320m
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    depends_on:
+      db:
+        condition: service_healthy
+    ports: ["127.0.0.1:5077:8000"]
+    environment:
+      DB_HOST: db
+      DB_USER: sport_app
+      DB_PASSWORD: ${DB_PASSWORD:?}
+      SECRET_KEY: ${SECRET_KEY:?}
+      HTTPS_ONLY: "1"
+      TZ: Asia/Shanghai
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz',timeout=4)"]
+      interval: 30s
+      timeout: 6s
+      retries: 3
+    logging: *log
+volumes:
+  sportdata:

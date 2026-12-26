@@ -1,0 +1,37 @@
+name: sport-development
+services:
+  workspace:
+    image: python:3.12-bookworm
+    working_dir: /workspaces/sport-venue-booking
+    volumes:
+      - ..:/workspaces/sport-venue-booking
+    command: sleep infinity
+    environment:
+      DB_HOST: mysql
+      DB_NAME: sport_dev_test
+      DB_USER: sport_dev
+      DB_PASSWORD: local-development-only
+      PYTHONDONTWRITEBYTECODE: "1"
+    depends_on:
+      mysql:
+        condition: service_healthy
+  mysql:
+    image: mysql:8.4
+    command: ["--default-time-zone=+08:00", "--character-set-server=utf8mb4"]
+    environment:
+      MYSQL_DATABASE: sport_dev_test
+      MYSQL_USER: sport_dev
+      MYSQL_PASSWORD: local-development-only
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - dev_db:/var/lib/mysql
+      - ../sql/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ../sql/02_demo.sql:/docker-entrypoint-initdb.d/02_demo.sql:ro
+      - ../sql/05_settings.sql:/docker-entrypoint-initdb.d/05_settings.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql --protocol=TCP -h127.0.0.1 -u$$MYSQL_USER $$MYSQL_DATABASE -e 'SELECT id FROM platform_settings WHERE id=1'"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+volumes:
+  dev_db:

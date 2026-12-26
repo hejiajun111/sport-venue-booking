@@ -1,0 +1,112 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>场遇 · 运动场地预约</title><link rel="stylesheet" href="/static/style.css">
+{% macro action(op,id=0) -%}
+<input type="hidden" name="csrf" value="{{session.csrf}}"><input type="hidden" name="op" value="{{op}}"><input type="hidden" name="id" value="{{id}}">
+{%- endmacro %}
+{% macro choose(key,items,selected=0,all=false) -%}
+<select name="{{key}}" required>{% if all %}<option value="0">全部{{'场馆' if key=='venue' else '类别'}}</option>{% endif %}
+{% for r in items %}<option value="{{r.id}}" {{'selected' if r.id==selected}}>{{r.name}}</option>{% endfor %}</select>
+{%- endmacro %}
+{% macro act(op,id,title) %}<form method="post">{{action(op,id)}}<button class="light">{{title}}</button></form>{% endmacro %}
+<body><header><nav><a class="brand" href="/"><i></i>场遇</a>
+{% if u %}{% for k,t in pages.items() %}<a class="{{'on' if k==page}}" href="/?page={{k}}">{{t}}</a>{% endfor %}
+<a class="identity" href="/?page=password" title="修改密码">{{u.name}} · {{labels[u.kind]}}</a>{{act('logout',0,'退出')}}{% else %}<a class="identity" href="{{'/' if admin_login else '/admin'}}">{{'会员预约' if admin_login else '管理后台'}} ↗</a>{% endif %}</nav></header>
+<main>{% for msg in get_flashed_messages() %}<aside>{{msg}}</aside>{% endfor %}
+{% if not u %}
+<section class="start"><div class="pitch">
+<small>宁波　 /　 {{'场馆运营中心' if admin_login else '运动场地预约平台'}}</small>
+<h1>{{'场馆运营' if admin_login else '约好时间，'}}<br>{{'管理后台' if admin_login else '上场见。'}}</h1>
+<p>{{'按场馆处理预约、管理场地与人员，查看出租统计。' if admin_login else '每日 08:00 – 22:00 开放，每场 1 小时。'}}</p>
+<div class="fieldart"><div></div><b></b></div></div>
+<article>{% set reg=request.args.get('register') and cfg.registration and not admin_login %}
+<h2>{{'注册会员' if reg else '管理登录' if admin_login else '会员登录'}}</h2>
+<form method="post" class="stack">{{action('register' if reg else 'login')}}
+{% if reg %}<input name="name" required placeholder="姓名" maxlength="40">{% endif %}
+<input name="login" required placeholder="账号" maxlength="32"><input type="password" name="pwd" required placeholder="密码（至少 8 位）" minlength="8" maxlength="100">
+<button>{{'创建账号' if reg else '登录'}}</button>
+{% if not admin_login and cfg.registration %}<a href="{{'/' if reg else '/?register=1'}}">{{'已有账号，去登录' if reg else '新会员注册 →'}}</a>{% else %}<small>{{'使用管理员或场馆员工账号登录' if admin_login else '暂未开放注册'}}</small>{% endif %}</form></article></section>
+{% if not admin_login %}
+<aside>{{cfg.notice}}</aside><div class="line"><h2>开放场馆</h2><small>可约 {{cfg.days_ahead}} 天内场次</small></div>
+<div class="places">{% for v in preview %}<article><div class="line"><h2>{{v.name}}</h2><strong>¥ {{v.price}} 起</strong></div><p>{{v.address}}</p><small>{{v.n}} 块场地　·　{{v.sports}}</small></article>{% endfor %}</div>
+{% endif %}
+{% else %}
+<div class="line"><h1>{{'修改密码' if page=='password' else pages[page]}}</h1>{% if u.kind=='member' %}<a href="/?page=wallet">余额　<strong>¥ {{u.balance}}</strong>　充值 →</a>{% else %}<span>{{now.strftime('%Y 年 %m 月 %d 日')}}　{{'全部场馆' if not vid else (venues|selectattr('id','equalto',vid)|map(attribute='name')|first)}}</span>{% endif %}</div>
+{% if page in ('court','staff','reserve','report','orders') %}
+<form class="filters"><input type="hidden" name="page" value="{{page}}">
+{% if page=='reserve' %}<select name="day">{% for d in days %}<option {{'selected' if d==day}} value="{{d}}">{{d.strftime('%m 月 %d 日')}}　周{{'一二三四五六日'[d.weekday()]}}</option>{% endfor %}</select>{% endif %}
+{% if u.kind!='staff' and not (u.kind=='member' and page=='orders') %}{{choose('venue',venues,vid,true)}}{% endif %}
+{% if page in ('court','reserve') %}{{choose('cat',cats,cat,true)}}{% endif %}
+{% if page in ('staff','court','reserve') %}<input name="q" value="{{q}}" placeholder="{{'姓名或账号' if page=='staff' else '查找场地'}}">{% endif %}
+{% if page=='report' %}<input type="date" name="begin" value="{{begin}}">至<input type="date" name="end" value="{{end}}">{% endif %}
+{% if page=='orders' %}<select name="state"><option value="">全部状态</option>{% for k in ['booked','using','done','absent','cancel'] %}<option value="{{k}}" {{'selected' if k==state}}>{{labels[k]}}</option>{% endfor %}</select>{% endif %}
+<button>查询</button></form>{% endif %}
+{% if page=='dashboard' %}
+<div class="kpis">
+{% for t,n in [('在营场地',summary.courts),('有效会员',summary.members),('今日待处理',summary.pending),('近 30 天出租收入','¥ '+summary.revenue|string)] %}
+<article><small>{{t}}</small><h2>{{n}}</h2></article>{% endfor %}
+</div>
+<div class="panels"><article><div class="line"><h2>最近预约</h2><a href="/?page=orders">查看全部 →</a></div>
+<table><tr><th>单号</th><th>会员</th><th>场地</th><th>开场时间</th><th>状态</th></tr>
+{% for r in recent %}<tr><td>#{{r.id}}</td><td>{{r.customer}}</td><td>{{r.court}}</td><td>{{r.starts.strftime('%m-%d %H:%M')}}</td><td><em>{{labels[r.state]}}</em></td></tr>{% endfor %}</table></article>
+<article><h2>各馆出租收入</h2><small>近 30 天 · 已完成订单</small>
+{% for v in byvenue %}<div class="line meter"><b>{{v.name}}</b><strong>¥ {{v.revenue}}</strong></div>
+<progress value="{{v.revenue}}" max="{{summary.revenue or 1}}"></progress><small>{{v.n}} 场</small>{% endfor %}
+<p><a href="/?page=report">查看三维统计 →</a></p></article></div>
+{% elif page=='members' %}
+<form class="filters"><input type="hidden" name="page" value="members"><input name="q" placeholder="姓名或账号" value="{{q}}"><button>查询</button></form>
+<article><table><tr><th>编号</th><th>姓名</th><th>账号</th><th>余额（元）</th><th>状态</th><th>操作</th></tr>
+{% for m in members[:20] %}<tr><td>{{m.id}}</td><td>{{m.name}}</td><td>{{m.login}}</td><td>{{m.balance}}</td><td>{{'正常' if m.active else '已停用'}}</td><td>{{act('toggle_member',m.id,'停用' if m.active else '恢复')}}</td></tr>{% else %}<tr><td colspan="6">没有符合条件的会员</td></tr>{% endfor %}</table></article>
+{% if num>1 %}<a href="{{url_for('home',page=page,q=q,p=num-1)}}">上一页</a>{% endif %} {% if members|length>20 %}<a href="{{url_for('home',page=page,q=q,p=num+1)}}">下一页</a>{% endif %}
+{% elif page=='settings' %}
+<article class="settings"><h2>预约与会员规则</h2><p>设置保存后对新请求生效，已有预约保持不变。</p>
+<form class="stack" method="post">{{action('settings')}}
+<label>首页公告<textarea name="notice" required maxlength="180" rows="3">{{cfg.notice}}</textarea></label>
+<label>开放预约天数（含今天，1 至 7 天）<input name="days" type="number" min="1" max="7" required value="{{cfg.days_ahead}}"></label>
+<label>单次模拟充值上限（元）<input name="limit" type="number" min=".01" max="10000" step=".01" required value="{{cfg.credit_limit}}"></label>
+<label><input name="registration" type="checkbox" {{'checked' if cfg.registration}}> 允许会员自行注册</label>
+<button>保存设置</button></form></article>
+{% elif page=='password' %}
+<article class="settings"><form class="stack" method="post">{{action('password')}}
+<label>原密码<input name="current" type="password" autocomplete="current-password" required></label>
+<label>新密码（至少 8 位）<input name="pwd" type="password" autocomplete="new-password" required minlength="8" maxlength="100"></label><button>确认修改</button></form></article>
+{% elif page=='reserve' %}
+<aside>{{cfg.notice}}</aside>
+<p>每场 1 小时，点击开场时间确认扣款。开场前可全额退订。灰色代表已过时或已预约。</p>
+{% for r in courts %}<article><div class="line"><h2>{{r.name}}　<small>{{r.venue}}　/　{{r.category}}</small></h2><strong>¥ {{r.price}} / 小时</strong></div>
+<form method="post" class="slots" onsubmit="return confirm('确认预约 '+event.submitter.textContent+' 场次并扣款 {{r.price}} 元？')">{{action('book')}}<input type="hidden" name="court" value="{{r.id}}"><input type="hidden" name="price" value="{{r.price}}">
+{% for t in slots %}<button name="starts" value="{{t}}" {{'disabled' if t<=now or (r.id,t) in busy}}>{{t.strftime('%H:%M')}}</button>{% endfor %}</form></article>{% else %}<p>没有符合条件的场地。</p>{% endfor %}
+{% elif page in ('venue','court','staff') %}
+{% macro editor(r) %}
+<form method="post">{{action(page,r.id if r else 0)}}
+{% if page!='venue' %}{% if not r or page=='staff' %}{{choose('venue',venues,r.venue_id if r else vid)}}{% else %}<span>{{r.venue}}　/　{{r.category}}</span>{% endif %}{% endif %}
+{% if page=='court' and not r %}{{choose('category',cats)}}{% endif %}
+<input required name="name" maxlength="40" placeholder="{{'姓名' if page=='staff' else '名称'}}" value="{{r.name if r}}">
+{% if page=='venue' %}<input required name="address" maxlength="100" placeholder="地址" value="{{r.address if r}}">
+{% elif page=='court' %}<input required name="price" type="number" step=".01" min=".01" placeholder="每小时单价（元）" value="{{r.price if r}}">
+{% else %}<input required name="login" maxlength="32" placeholder="账号" value="{{r.login if r}}">{% if not r %}<input required name="pwd" type="password" minlength="8" placeholder="初始密码（至少 8 位）">{% endif %}{% endif %}
+<button>{{'保存' if r else '新增'}}</button></form>
+{% endmacro %}
+<article>{{editor(none)}}</article>
+{% if page!='venue' %}<p>删除采用停用方式，保留历史订单和统计。停用后可恢复。</p>{% endif %}
+{% for r in (venues if page=='venue' else courts if page=='court' else staff) %}
+<article class="line"><small>#{{r.id}}</small>{{editor(r)}}{% if page!='venue' %}{{act('toggle_'+page,r.id,'停用' if r.active else '已停用 · 恢复')}}{% endif %}</article>{% else %}<p>暂无记录</p>{% endfor %}
+{% elif page=='orders' %}
+<article><table><tr><th>单号</th><th>场馆 / 场地</th><th>开始时间</th><th>会员</th><th>金额</th><th>状态</th><th>操作 / 结单人</th></tr>
+{% for r in orders[:20] %}<tr><td>#{{r.id}}</td><td>{{r.venue}}　{{r.court}}</td><td>{{r.starts.strftime('%m-%d %H:%M')}}</td><td>{{r.customer}}</td><td>¥ {{r.amount}}</td><td><em>{{labels[r.state]}}</em></td><td>
+{% if u.kind=='member' and r.state=='booked' and r.starts>now %}{{act('cancel',r.id,'取消预约')}}
+{% elif u.kind=='staff' and r.state=='using' %}{{act('done',r.id,'完成结单')}}
+{% elif u.kind=='staff' and r.state=='booked' and now>=r.starts+hour %}{{act('absent',r.id,'记未到场')}}
+{% elif u.kind=='staff' and r.state=='booked' and now>=r.starts %}{{act('using',r.id,'到场签到')}}
+{% else %}{{r.handler or '—'}}{% endif %}</td></tr>{% else %}<tr><td colspan="7">暂无预约</td></tr>{% endfor %}</table></article>
+{% for n in [num-1,num+1] %}{% if n>0 and (n<num or orders|length>20) %}<a href="{{url_for('home',page=page,venue=vid,state=state,p=n)}}">{{'上一页' if n<num else '下一页'}}</a>{% endif %}{% endfor %}
+{% elif page=='wallet' %}
+<article><form method="post">{{action('credit')}}<input required type="number" min=".01" max="{{cfg.credit_limit}}" step=".01" name="amount" placeholder="充值金额（元）"><button>模拟充值</button><small>单次上限 {{cfg.credit_limit}} 元，仅作演示。</small></form></article>
+<article><h2>最近 100 笔流水</h2><table><tr><th>发生时间</th><th>类型</th><th>关联订单</th><th>变动（元）</th></tr>{% for r in flows %}<tr><td>{{r.created}}</td><td>{{labels[r.action]}}</td><td>{{r.booking_id or '—'}}</td><td>{{r.delta}}</td></tr>{% endfor %}</table></article>
+{% elif page=='report' %}
+<p>按开场日统计已完成订单，每单折合 1 个出租小时。管理员按结单人归属。</p>
+<div class="line totals"><span>累计出租　{{metrics['场地']|sum(attribute='n')}} 小时</span><span>出租收入　¥ {{metrics['场地']|sum(attribute='total')}}</span></div>
+<section class="grid">{% for title,rs in metrics.items() %}<article><h2>{{title}}</h2><table><tr><th>名称</th><th>场次</th><th>收入（元）</th></tr>
+{% for r in rs %}<tr><td>{% if r.court %}<small>{{r.venue}}</small><br>{{r.court}}{% elif r.category %}{{r.category}}{% else %}{{r.handler}} #{{r.handler_id}}{% endif %}</td><td>{{r.n}}</td><td>{{r.total}}</td></tr>{% else %}<tr><td>暂无数据</td></tr>{% endfor %}</table></article>{% endfor %}</section>
+{% endif %}{% endif %}
+</main></body></html>

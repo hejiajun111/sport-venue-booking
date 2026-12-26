@@ -1,0 +1,13 @@
+{
+  "name": "场遇 · Python 3.12 + MySQL 8.4",
+  "dockerComposeFile": "compose.yaml",
+  "service": "workspace",
+  "workspaceFolder": "/workspaces/sport-venue-booking",
+  "shutdownAction": "stopCompose",
+  "forwardPorts": [5077],
+  "portsAttributes": {
+    "5077": { "label": "场遇 Web 预览", "onAutoForward": "notify" }
+  },
+  "postCreateCommand": "python -m pip install -r requirements.txt",
+  "postStartCommand": "bash .devcontainer/preview.sh"
+}

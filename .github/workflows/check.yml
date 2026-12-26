@@ -1,0 +1,27 @@
+name: MySQL integration
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    name: MySQL 8.4 + Flask
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Run isolated integration tests
+        run: |
+          docker compose -f .devcontainer/compose.yaml run --rm workspace bash -ec '
+            python -m pip install -r requirements.txt
+            python 测试/check.py
+            python 测试/pages.py
+          '
+      - name: Remove temporary CI containers and test data
+        if: always()
+        run: docker compose -f .devcontainer/compose.yaml down -v
